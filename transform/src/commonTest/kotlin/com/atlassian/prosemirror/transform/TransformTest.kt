@@ -1700,7 +1700,7 @@ class TransformTest {
                         group = "block",
                         definingForContent = true,
                         definingAsContext = false,
-                        attrs = mapOf("color" to AttributeSpecImpl("color", "black"))
+                        attrs = mapOf("color" to AttributeSpecImpl(default = "black", validateString = "String"))
                     )
                 ),
                 marks = schema.spec.marks

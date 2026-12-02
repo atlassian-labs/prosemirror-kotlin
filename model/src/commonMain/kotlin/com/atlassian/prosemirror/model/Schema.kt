@@ -43,10 +43,18 @@ fun initAttrs(typeName: String, attrs: Map<String, AttributeSpec>?): Map<String,
     } ?: emptyMap()
 }
 
-open class RangeError(message: String) : IllegalArgumentException("Range Error: $message")
+open class RangeError internal constructor(message: String, cause: Throwable?) :
+    IllegalArgumentException("Range Error: $message", cause) {
+    constructor(message: String) : this(message, null)
+}
 
 /** Thrown when a node's content does not match its content expression (illegal nesting). */
 class InvalidContentError(message: String) : RangeError(message)
+
+/** A creator can throw this when invalid attributes require an unsupported node or mark during JSON parsing. */
+class InvalidAttributesError internal constructor(message: String, cause: Throwable?) : RangeError(message, cause) {
+    constructor(message: String) : this(message, null)
+}
 
 // Node types are objects allocated once per `Schema` and used to [tag](#model.Node.type) `Node`
 // instances. They contain information about the node type, such as its name and what kind of nod
@@ -328,6 +336,7 @@ fun validateType(typeName: String, attrName: String, type: String): (Any?) -> Un
 // To be type safe every NodeType should be created through create method. Otherwise it would be
 // of generic type Node
 interface NodeCreator<T : Node> {
+    /** Throw [InvalidAttributesError] when the attributes fail a creator-specific validation rule. */
     fun create(type: NodeType, attrs: Attrs, content: Fragment? = null, marks: List<Mark> = Mark.none): T
 
     companion object {
@@ -340,6 +349,7 @@ interface NodeCreator<T : Node> {
 }
 
 interface MarkCreator<T : Mark> {
+    /** Throw [InvalidAttributesError] when the attributes fail a creator-specific validation rule. */
     fun create(type: MarkType, attrs: Attrs): T
 
     companion object {
@@ -407,8 +417,7 @@ class MarkType internal constructor(
     // Create a mark of this type. `attrs` may be `null` or an object containing only some of the
     // mark's attributes. The others, if they have defaults, will be added.
     fun create(attrs: Attrs? = null): Mark {
-        val instance = this.instance
-        if (attrs == null && instance != null) return instance
+        if (attrs == null) this.instance?.let { return it }
         val adjustedAttrs = defaultAttrs(this.attrs) + (attrs ?: emptyAttrs)
         return creator.create(this, adjustedAttrs)
     }
@@ -647,14 +656,10 @@ interface AttributeSpec {
     val default: Any?
     val hasDefault: Boolean
 
-    // A function or type name used to validate values of this
-    // attribute. This will be used when deserializing the attribute
-    // from JSON, and when running [`Node.check`](#model.Node.check).
-    // When a function, it should raise an exception if the value isn't
-    // of the expected type or shape. When a string, it should be a
-    // `|`-separated string of primitive types (`"number"`, `"string"`,
-    // `"boolean"`, `"null"`, and `"undefined"`), and the library will
-    // raise an error when the value is not one of those types.
+    // Validators run on input values during JSON parsing and on model attributes during Node.check.
+    // An omitted JSON attribute with a default is passed to the validator as null.
+    // A function should throw if a value has an unexpected type or shape. A string is a `|`-separated
+    // list of Kotlin class names (such as `String`, `Int`, or `Boolean`) or `null`.
     val validateString: String?
     val validateFunction: ((value: Any?) -> Unit)?
 }
