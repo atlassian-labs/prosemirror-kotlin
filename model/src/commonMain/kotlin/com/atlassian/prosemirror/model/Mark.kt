@@ -102,35 +102,24 @@ open class Mark constructor(
             val jsonType = json["type"]?.jsonPrimitive?.contentOrNull
             val directType = schema.marks[jsonType]
                 ?: schema.marks[jsonType?.lowercase()]
-            val recovery = schema.jsonParseRecovery
-            val needsFallback = directType == null || recovery?.isValidMark(directType, json) == false
-            val type = directType?.takeUnless { needsFallback }
+            val type = directType
                 ?: schema.marks[schema.spec.unsupportedMark]
                 ?: throw RangeError(
-                    if (directType != null) {
-                        "Cannot recover mark '$jsonType': fallback '${schema.spec.unsupportedMark}' is not defined"
-                    } else {
-                        "There is no mark type '$jsonType' in this schema and 'unsupportedMark' not defined as well"
-                    }
+                    "There is no mark type '$jsonType' in this schema and 'unsupportedMark' not defined as well"
                 )
-            val id = json["id"]?.jsonPrimitive?.contentOrNull
-            val mark = if (needsFallback && recovery != null) {
-                recovery.createMark(type, json)
+            val rawAttrs: Attrs? = json["attrs"]?.let { JSON.decodeFromJsonElement(it) }
+            val attrs = if (directType == null && jsonType != null) {
+                schema.spec.unknownMarkAttrs?.invoke(jsonType, rawAttrs) ?: rawAttrs
             } else {
-                val rawAttrs: Attrs? = json["attrs"]?.let { JSON.decodeFromJsonElement(it) }
-                val attrs = if (directType == null && jsonType != null) {
-                    schema.spec.unknownMarkAttrs?.invoke(jsonType, rawAttrs) ?: rawAttrs
-                } else {
-                    rawAttrs
-                }
-                type.create(attrs)
+                rawAttrs
             }
+            val id = json["id"]?.jsonPrimitive?.contentOrNull
+            val mark = type.create(attrs)
             if (withId && id != null) {
                 mark.markId = MarkId(id)
             }
             if (check) {
-                val checkedType = if (needsFallback && recovery != null) mark.type else type
-                checkedType.checkAttrs(mark.attrs)
+                type.checkAttrs(mark.attrs)
             }
             return mark
         }
