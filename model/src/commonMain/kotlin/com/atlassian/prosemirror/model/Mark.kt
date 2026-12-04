@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -102,37 +101,37 @@ open class Mark constructor(
             val jsonType = json["type"]?.jsonPrimitive?.contentOrNull
             val directType = schema.marks[jsonType]
                 ?: schema.marks[jsonType?.lowercase()]
-            val recovery = schema.jsonParseRecovery
-            val needsFallback = directType == null || recovery?.isValidMark(directType, json) == false
-            val type = directType?.takeUnless { needsFallback }
-                ?: schema.marks[schema.spec.unsupportedMark]
-                ?: throw RangeError(
-                    if (directType != null) {
-                        "Cannot recover mark '$jsonType': fallback '${schema.spec.unsupportedMark}' is not defined"
-                    } else {
-                        "There is no mark type '$jsonType' in this schema and 'unsupportedMark' not defined as well"
-                    }
-                )
+            val rawAttrs = json["attrs"]
+            val attrs = readJsonAttrs(rawAttrs)
             val id = json["id"]?.jsonPrimitive?.contentOrNull
-            val mark = if (needsFallback && recovery != null) {
-                recovery.createMark(type, json)
+            val mark = if (directType == null) {
+                schema.createUnsupportedMark(jsonType, attrs)
             } else {
-                val rawAttrs: Attrs? = json["attrs"]?.let { JSON.decodeFromJsonElement(it) }
-                val attrs = if (directType == null && jsonType != null) {
-                    schema.spec.unknownMarkAttrs?.invoke(jsonType, rawAttrs) ?: rawAttrs
-                } else {
-                    rawAttrs
+                try {
+                    checkJsonAttrs(directType.name, directType.attrs, rawAttrs, attrs)
+                    directType.create(attrs)
+                } catch (error: InvalidAttributesError) {
+                    schema.createUnsupportedMark(jsonType, attrs, error)
                 }
-                type.create(attrs)
             }
             if (withId && id != null) {
                 mark.markId = MarkId(id)
             }
             if (check) {
-                val checkedType = if (needsFallback && recovery != null) mark.type else type
-                checkedType.checkAttrs(mark.attrs)
+                mark.type.checkAttrs(mark.attrs)
             }
             return mark
+        }
+
+        private fun Schema.createUnsupportedMark(
+            name: String?,
+            attrs: Attrs?,
+            failure: InvalidAttributesError? = null,
+        ): Mark {
+            val fallback = marks[spec.unsupportedMark]
+                ?: throw (failure ?: RangeError("Unknown mark type '$name' and no '${spec.unsupportedMark}' fallback"))
+            val fallbackAttrs = name?.let { spec.unknownMarkAttrs?.invoke(it, attrs) } ?: attrs
+            return fallback.create(fallbackAttrs)
         }
 
         // Test whether two sets of marks are identical.
