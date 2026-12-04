@@ -10,15 +10,12 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -640,39 +637,41 @@ open class Node constructor(
                 val marksArray = json["marks"]!!.jsonArray
                 marks = marksArray.map { schema.markFromJSON(it.jsonObject, withId, check) }
             }
-            val type = json["type"]?.jsonPrimitive?.contentOrNull
-            val directType = schema.nodes[type]
-            val recovery = schema.jsonParseRecovery
-            val needsRecovery = directType != null && recovery?.isValidNode(directType, json) == false
-            if (type == "text" && !needsRecovery) {
+            val type = json["type"]?.jsonPrimitive?.contentOrNull ?: throw RangeError("Invalid input for Node.fromJSON")
+            if (type == "text") {
                 val text = json["text"]?.jsonPrimitive
                 if (text?.isString != true) throw RangeError("Invalid text node in JSON")
                 return schema.text(text.content, marks)
             }
             val jsonContent = json["content"]?.jsonArray
             val content = Fragment.fromJSON(schema, jsonContent, withId, check, unknownNodeFallback)
+            val rawAttrs = json["attrs"]
+            val attrs = readJsonAttrs(rawAttrs)
             val id = json["id"]?.jsonPrimitive?.contentOrNull
-            val node = if (recovery != null && (needsRecovery || directType == null)) {
-                val fallbackType = schema.unsupportedNodeType(type!!, jsonContent, directType, unknownNodeFallback)
-                recovery.createNode(fallbackType, json, content, marks ?: Mark.none)
+            val nodeType = schema.nodes[type]
+
+            fun createFallback(failure: InvalidAttributesError? = null): Node {
+                val name = (unknownNodeFallback ?: schema.spec.unknownNodeFallback)?.invoke(type, jsonContent)
+                    ?: when {
+                        failure != null && nodeType != null ->
+                            if (nodeType.isInline) schema.spec.unsupportedInlineNode else schema.spec.unsupportedNode
+                        jsonContent != null -> schema.spec.unsupportedNode
+                        else -> schema.spec.unsupportedInlineNode
+                    }
+                val fallback = schema.nodes[name] ?: throw (failure ?: RangeError("Unknown node type: $name"))
+                val fallbackAttrs = schema.spec.unknownNodeAttrs?.invoke(type, attrs) ?: attrs
+                return fallback.create(fallbackAttrs, content, marks)
+            }
+
+            val node = if (nodeType == null) {
+                createFallback()
             } else {
-                val attrs = json["attrs"]?.jsonObject?.mapValues {
-                    if (it.value is JsonNull) null else JSON.decodeFromJsonElement<Any>(it.value)
-                }
                 try {
-                    schema.nodeType(type!!).create(attrs, content, marks)
-                } catch (ex: RangeError) {
-                    // A configured policy requests recovery explicitly; creator failures stay visible.
-                    if (recovery != null) throw ex
-                    val unknownNodeType = type ?: throw RangeError("Invalid input for Node.fromJSON")
-                    val fallbackType = schema.unsupportedNodeType(
-                        unknownNodeType,
-                        jsonContent,
-                        null,
-                        unknownNodeFallback
-                    )
-                    val unsupportedAttrs = schema.spec.unknownNodeAttrs?.invoke(unknownNodeType, attrs) ?: attrs
-                    fallbackType.create(unsupportedAttrs, content, marks)
+                    checkJsonAttrs(type, nodeType.attrs, rawAttrs, attrs)
+                    nodeType.create(attrs, content, marks)
+                } catch (error: RangeError) {
+                    // Preserve legacy RangeError recovery alongside explicit attribute failures.
+                    createFallback(error as? InvalidAttributesError)
                 }
             }
             if (withId && id != null) {
@@ -690,20 +689,6 @@ open class Node constructor(
 
 private fun JsonObject.fieldsExcept(vararg fieldNames: String): Map<String, JsonElement>? {
     return this.filter { !fieldNames.contains(it.key) }.takeIf { it.isNotEmpty() }
-}
-
-private fun Schema.unsupportedNodeType(
-    name: String,
-    content: JsonArray?,
-    knownType: NodeType?,
-    fallback: UnknownNodeFallback?
-): NodeType {
-    val fallbackName = (fallback ?: spec.unknownNodeFallback)?.invoke(name, content) ?: when {
-        knownType != null -> if (knownType.isInline) spec.unsupportedInlineNode else spec.unsupportedNode
-        content != null -> spec.unsupportedNode
-        else -> spec.unsupportedInlineNode
-    }
-    return nodeType(fallbackName)
 }
 
 class TextNode : Node {
