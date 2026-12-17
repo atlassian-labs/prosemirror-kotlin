@@ -262,7 +262,8 @@ fun canSplit(doc: Node, pos: Int, depth: Int = 1, typesAfter: List<NodeBase?>? =
     val resolvedPos = doc.resolve(pos)
     val base = resolvedPos.depth - depth
     val innerType = typesAfter?.lastOrNull() ?: resolvedPos.parent
-    if (base < 0 || resolvedPos.parent.type.spec.isolating == true ||
+    if (base < 0 ||
+        resolvedPos.parent.type.spec.isolating == true ||
         !resolvedPos.parent.canReplace(resolvedPos.index(), resolvedPos.parent.childCount) ||
         !innerType.type.validContent(
             resolvedPos.parent.content.cutByIndex(resolvedPos.index(), resolvedPos.parent.childCount)
@@ -357,7 +358,9 @@ fun joinPoint(doc: Node, pos: Int, dir: Int = -1): Int? {
             before = thisPos.node(d).maybeChild(index - 1)
             after = thisPos.node(d + 1)
         }
-        if (before != null && !before.isTextblock && joinable(before, after) &&
+        if (before != null &&
+            !before.isTextblock &&
+            joinable(before, after) &&
             thisPos.node(d).canReplace(index, index + 1)
         ) {
             return pos
@@ -469,7 +472,13 @@ fun dropPoint(doc: Node, pos: Int, slice: Slice): Int? {
                 wrapping?.let { parent.canReplaceWith(insertPos, insertPos, it.first()) }
             }
             if (fits == true) {
-                return if (bias == 0) thisPos.pos else if (bias < 0) thisPos.before(d + 1) else thisPos.after(d + 1)
+                return if (bias == 0) {
+                    thisPos.pos
+                } else if (bias < 0) {
+                    thisPos.before(d + 1)
+                } else {
+                    thisPos.after(d + 1)
+                }
             }
         }
         pass++

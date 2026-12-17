@@ -146,10 +146,11 @@ fun clearIncompatible(
             replSteps.add(ReplaceStep(cur, end, Slice.empty))
         } else {
             match = allowed
-            for (j in 0 until child.marks.size)
+            for (j in 0 until child.marks.size) {
                 if (!parentType.allowsMarkType(child.marks[j].type)) {
                     tr.step(RemoveMarkStep(cur, end, child.marks[j]))
                 }
+            }
             if (clearNewlines && child.isText && parentType.whitespace != Whitespace.PRE) {
                 val newline = Regex("\r?\n|\r")
                 var slice: Slice? = null

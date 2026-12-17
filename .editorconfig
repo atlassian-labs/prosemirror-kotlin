@@ -31,8 +31,14 @@ ij_java_class_count_to_use_import_on_demand = 999
 ktlint_standard_trailing-comma-on-call-site=disabled
 ktlint_standard_trailing-comma-on-declaration-site=disabled
 ktlint_code_style = android_studio
+# Preserve the existing naming and declaration style with newer ktlint versions.
+ktlint_standard_backing-property-naming = disabled
+ktlint_standard_class-signature = disabled
+ktlint_standard_function-expression-body = disabled
 
 [*.kts]
+# Preserve inline comments in existing Gradle script lambdas.
+ktlint_standard_function-literal = disabled
 ij_kotlin_imports_layout = *
 indent_size = 2
 ij_kotlin_name_count_to_use_star_import = 999

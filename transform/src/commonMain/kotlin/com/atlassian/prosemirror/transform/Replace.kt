@@ -102,7 +102,9 @@ class Fitter(
             val fit = this.findFittable()
             if (fit != null) {
                 this.placeNodes(fit)
-            } else if (!this.openMore()) this.dropNode()
+            } else if (!this.openMore()) {
+                this.dropNode()
+            }
         }
         // When there's inline content directly after the frontier _and_
         // directly after `this.$to`, we must generate a `ReplaceAround`
@@ -173,7 +175,8 @@ class Fitter(
                     // In pass 1, if the next node matches, or there is no next
                     // node but the parents look compatible, we've found a
                     // place.
-                    if (pass == 1 && (
+                    if (pass == 1 &&
+                        (
                             if (first != null) {
                                 match?.matchType(first.type) != null ||
                                     (match?.fillBefore(Fragment.from(first), false).also { inject = it } != null)
@@ -600,8 +603,9 @@ fun deleteRange(tr: Transform, from: Int, to: Int): Transform {
         }
         if (depth > 0 &&
             (
-                last || _from.node(depth - 1)
-                    .canReplace(_from.index(depth - 1), _to.indexAfter(depth - 1))
+                last ||
+                    _from.node(depth - 1)
+                        .canReplace(_from.index(depth - 1), _to.indexAfter(depth - 1))
                 )
         ) {
             return tr.delete(_from.before(depth), _to.after(depth))
@@ -612,7 +616,8 @@ fun deleteRange(tr: Transform, from: Int, to: Int): Transform {
     while (d <= _from.depth && d <= _to.depth) {
         if (
             from - _from.start(d) == _from.depth - d &&
-            to > _from.end(d) && _to.end(d) - to != _to.depth - d &&
+            to > _from.end(d) &&
+            _to.end(d) - to != _to.depth - d &&
             _from.start(d - 1) == _to.start(d - 1) &&
             _from.node(d - 1).canReplace(_from.index(d - 1), _to.index(d - 1))
         ) {
@@ -639,8 +644,12 @@ fun coveredDepths(_from: ResolvedPos, _to: ResolvedPos): List<Int> {
         }
         if (start == _to.start(d) ||
             (
-                d == _from.depth && d == _to.depth && _from.parent.inlineContent && _to.parent.inlineContent &&
-                    d != 0 && _to.start(d - 1) == start - 1
+                d == _from.depth &&
+                    d == _to.depth &&
+                    _from.parent.inlineContent &&
+                    _to.parent.inlineContent &&
+                    d != 0 &&
+                    _to.start(d - 1) == start - 1
                 )
         ) {
             result.add(d)

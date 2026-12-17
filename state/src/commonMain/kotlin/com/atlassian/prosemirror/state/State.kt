@@ -272,7 +272,8 @@ class PMEditorState internal constructor(
     // mapping property names to use in the resulting JSON object to plugin objects. The argument
     // may also be a string or number, in which case it is ignored, to support the way
     // `JSON.stringify` calls `toString` methods.
-    fun toJSON() = buildJsonObject { // toJSON(pluginFields?: {[propName: string]: Plugin})
+    fun toJSON() = buildJsonObject {
+        // toJSON(pluginFields?: {[propName: string]: Plugin})
         put("doc", doc.toJSON())
         put("selection", selection.toJSON())
         storedMarks?.let { marks ->
