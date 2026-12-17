@@ -11,13 +11,11 @@ import kotlin.uuid.Uuid
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -31,10 +29,6 @@ open class NodeBase(open val type: NodeType, open val attrs: Attrs? = null) {
     override fun toString(): String {
         return "NodeBase(type=${type.name}, attrs=$attrs)"
     }
-}
-
-interface UnsupportedNode {
-    var originalNodeName: String?
 }
 
 @JvmInline
@@ -546,9 +540,18 @@ open class Node constructor(
         }
     }
 
+    /**
+     * Validates only the content-nesting rules of this node and all its descendants, without
+     * checking mark attributes or node attributes. Throws [InvalidContentError] if any nodes
+     * children violate its content expression.
+     */
+    fun checkNesting() {
+        this.type.checkContent(this.content)
+        this.content.forEach { node, _, _ -> node.checkNesting() }
+    }
+
     // Check whether this node and its descendants conform to the
     // schema, and raise an exception when they do not.
-    @Suppress("MagicNumber")
     fun check() {
         this.type.checkContent(this.content)
         this.type.checkAttrs(this.attrs)
@@ -615,48 +618,67 @@ open class Node constructor(
 
         // Deserialize a node from its JSON representation.
         @Suppress("ThrowsCount", "SwallowedException", "ComplexMethod")
-        fun fromJSON(schema: Schema, json: JsonObject?, withId: Boolean = false, check: Boolean = false): Node {
+        fun fromJSON(schema: Schema, json: JsonObject?, withId: Boolean = false, check: Boolean = false): Node =
+            fromJSON(schema, json, withId, check, null)
+
+        fun fromJSON(schema: Schema, json: JsonObject?, unknownNodeFallback: UnknownNodeFallback?): Node =
+            fromJSON(schema, json, false, false, unknownNodeFallback)
+
+        fun fromJSON(
+            schema: Schema,
+            json: JsonObject?,
+            withId: Boolean,
+            check: Boolean,
+            unknownNodeFallback: UnknownNodeFallback?,
+        ): Node {
             if (json == null) throw RangeError("Invalid input for Node.fromJSON")
             var marks: List<Mark>? = null
             if (json.containsKey("marks")) {
                 val marksArray = json["marks"]!!.jsonArray
                 marks = marksArray.map { schema.markFromJSON(it.jsonObject, withId, check) }
             }
-            val type = json["type"]?.jsonPrimitive?.contentOrNull
+            val type = json["type"]?.jsonPrimitive?.contentOrNull ?: throw RangeError("Invalid input for Node.fromJSON")
             if (type == "text") {
                 val text = json["text"]?.jsonPrimitive
                 if (text?.isString != true) throw RangeError("Invalid text node in JSON")
                 return schema.text(text.content, marks)
             }
-            val content = Fragment.fromJSON(schema, json["content"]?.jsonArray, withId, check)
-            val attrs = json["attrs"]?.jsonObject?.mapValues {
-                if (it.value is JsonNull) null else JSON.decodeFromJsonElement<Any>(it.value)
-            }
+            val jsonContent = json["content"]?.jsonArray
+            val content = Fragment.fromJSON(schema, jsonContent, withId, check, unknownNodeFallback)
+            val rawAttrs = json["attrs"]
+            val attrs = readJsonAttrs(rawAttrs)
             val id = json["id"]?.jsonPrimitive?.contentOrNull
-            val node = try {
-                schema.nodeType(type!!).create(attrs, content, marks).also {
-                    if (withId && id != null) {
-                        it.nodeId = NodeId(id)
+            val nodeType = schema.nodes[type]
+
+            fun createFallback(failure: InvalidAttributesError? = null): Node {
+                val name = (unknownNodeFallback ?: schema.spec.unknownNodeFallback)?.invoke(type, jsonContent)
+                    ?: when {
+                        failure != null && nodeType != null ->
+                            if (nodeType.isInline) schema.spec.unsupportedInlineNode else schema.spec.unsupportedNode
+                        jsonContent != null -> schema.spec.unsupportedNode
+                        else -> schema.spec.unsupportedInlineNode
                     }
-                }
-            } catch (ex: RangeError) {
-                val unsupportedNodeType = if (json["content"] == null) {
-                    schema.spec.unsupportedInlineNode
-                } else {
-                    schema.spec.unsupportedNode
-                }
-                schema.nodeType(unsupportedNodeType).create(attrs, content, marks).also {
-                    if (withId && id != null) {
-                        it.nodeId = NodeId(id)
-                    }
-                    (it as? UnsupportedNode)?.let { unsupportedNode ->
-                        unsupportedNode.originalNodeName = type
-                    }
-                }
-            }.also { node ->
-                // for round tripping
-                node.unknownFields = json.fieldsExcept("marks", "type", "content", "attrs")
+                val fallback = schema.nodes[name] ?: throw (failure ?: RangeError("Unknown node type: $name"))
+                val fallbackAttrs = schema.spec.unknownNodeAttrs?.invoke(type, attrs) ?: attrs
+                return fallback.create(fallbackAttrs, content, marks)
             }
+
+            val node = if (nodeType == null) {
+                createFallback()
+            } else {
+                try {
+                    checkJsonAttrs(type, nodeType.attrs, rawAttrs, attrs)
+                    nodeType.create(attrs, content, marks)
+                } catch (error: RangeError) {
+                    // Preserve legacy RangeError recovery alongside explicit attribute failures.
+                    createFallback(error as? InvalidAttributesError)
+                }
+            }
+            if (withId && id != null) {
+                node.nodeId = NodeId(id)
+            }
+            // for round tripping
+            node.unknownFields = json.fieldsExcept("marks", "type", "content", "attrs")
             if (check) {
                 node.type.checkAttrs(node.attrs)
             }
