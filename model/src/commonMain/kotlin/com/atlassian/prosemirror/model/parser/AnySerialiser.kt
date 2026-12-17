@@ -2,6 +2,7 @@ package com.atlassian.prosemirror.model.parser
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SealedSerializationApi
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -103,6 +104,7 @@ internal object AnySerializer : KSerializer<Any> {
     }
 
     @ExperimentalSerializationApi
+    @OptIn(SealedSerializationApi::class)
     internal class AnySerialDescriptor(
         override val serialName: String,
         override val kind: PrimitiveKind

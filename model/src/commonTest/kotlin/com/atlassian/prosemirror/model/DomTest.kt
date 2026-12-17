@@ -812,8 +812,8 @@ class DomTest {
         val dom = doc().createElement("div")
         dom.html(html)
         val tag = dom.selectFirst("var")!!
-        val prev = tag.previousElementSibling()
-        val next = tag.nextElementSibling()
+        val prev = tag.previousSibling()
+        val next = tag.nextSibling()
         val pos = if (prev is TextNode && next is TextNode) {
             val prevText = prev.text()
             prev.text(prevText + next.text())
