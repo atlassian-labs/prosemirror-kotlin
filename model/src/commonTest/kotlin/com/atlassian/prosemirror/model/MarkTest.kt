@@ -237,6 +237,31 @@ class MarkTest {
         ).isTrue()
     }
 
+    @Test
+    fun `mark type removal preserves other marks in order`() {
+        assertThat(em_.type.removeFromSet(listOf(strong, em_, code))).isEqualTo(listOf(strong, code))
+    }
+
+    @Test
+    fun `mark type removal is a no-op for an empty set`() {
+        assertThat(em_.type.removeFromSet(emptyList())).isEqualTo(emptyList())
+    }
+
+    @Test
+    fun `mark type removal preserves a set without that type`() {
+        assertThat(em_.type.removeFromSet(listOf(strong, code))).isEqualTo(listOf(strong, code))
+    }
+
+    @Test
+    fun `mark type removal can remove the last mark`() {
+        assertThat(em_.type.removeFromSet(listOf(em_))).isEqualTo(emptyList())
+    }
+
+    @Test
+    fun `mark type removal removes all instances regardless of attributes`() {
+        assertThat(remark1.type.removeFromSet(listOf(remark1, remark2, customEm))).isEqualTo(listOf(customEm))
+    }
+
     fun isAt(doc: Node, mark: Mark, result: Boolean) {
         assertThat(mark.isInSet(doc.resolve(pos("a")!!).marks())).isEqualTo(result)
     }

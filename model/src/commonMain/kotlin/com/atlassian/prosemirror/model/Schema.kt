@@ -425,7 +425,7 @@ class MarkType internal constructor(
     // When there is a mark of this type in the given set, a new set without it is returned.
     // Otherwise, the input set is returned.
     fun removeFromSet(set: List<Mark>): List<Mark> {
-        return set.filter { it.type == this }
+        return set.filterNot { it.type == this }
     }
 
     // Tests whether there is a mark of this type in the given set.

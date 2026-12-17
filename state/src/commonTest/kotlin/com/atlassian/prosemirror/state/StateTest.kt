@@ -66,6 +66,37 @@ class StateTest {
     }
 
     @Test
+    fun `removing a stored mark type preserves other explicit marks`() {
+        val strong = schema.mark("strong")
+        val em = schema.mark("em")
+        val state = PMEditorState.create(
+            EditorStateConfigImpl(schema = schema, storedMarks = listOf(em, strong))
+        )
+        val newState = state.apply(state.tr.removeStoredMark(em.type))
+        assertThat(newState.storedMarks).isEqualTo(listOf(strong))
+        assertThat(newState.apply(newState.tr.insertText("x")).doc).isEqualTo(doc { p { strong { +"x" } } })
+    }
+
+    @Test
+    fun `removing a stored mark type uses marks at the cursor`() {
+        val document = doc { p { strong { em { +"f<a>oo" } } } }
+        val state = PMEditorState.create(EditorStateConfigImpl(doc = document, selection = selFor(document)))
+        val newState = state.apply(state.tr.removeStoredMark(schema.marks["em"]!!))
+        assertThat(newState.storedMarks).isEqualTo(listOf(schema.mark("strong")))
+        assertThat(newState.apply(newState.tr.insertText("x")).doc).isEqualTo(
+            doc {
+                p {
+                    strong {
+                        em { +"f" }
+                        +"x"
+                        em { +"oo" }
+                    }
+                }
+            }
+        )
+    }
+
+    @Test
     fun `supports specifying and persisting storedMarks`() {
         val state = PMEditorState.create(
             EditorStateConfigImpl(
