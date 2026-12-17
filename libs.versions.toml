@@ -6,7 +6,7 @@ dokkaPlugin = "1.9.20"
 kotlin = "2.3.10"
 kotlinDatetime = "0.7.1"
 kotlinxJson = "1.6.3"
-ktlintPlugin = "12.1.1"
+ktlintPlugin = "15.0.1"
 ksoup="0.2.0"
 statelyConcurrency = "2.0.0"
 

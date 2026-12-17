@@ -420,7 +420,8 @@ class DOMParser(
             val rule = this.styles[i]
             val style = rule.style!!
             if (style.indexOf(prop) != 0 ||
-                rule.context != null && !context.matchesContext(rule.context!!) ||
+                rule.context != null &&
+                !context.matchesContext(rule.context!!) ||
                 // Test that the style string either precisely matches the prop,
                 // or has an '=' sign after the prop, followed by the given
                 // value.
@@ -612,8 +613,12 @@ class ParseContext(
             (if (isOpen) OPT_OPEN_LEFT else 0)
         if (topNode != null) {
             topContext = NodeContext(
-                topNode.type, topNode.attrs, Mark.none, true,
-                options.topMatch ?: topNode.type.contentMatch, topOptions
+                topNode.type,
+                topNode.attrs,
+                Mark.none,
+                true,
+                options.topMatch ?: topNode.type.contentMatch,
+                topOptions
             )
         } else if (isOpen) {
             topContext = NodeContext(null, null, Mark.none, true, null, topOptions)
@@ -659,7 +664,8 @@ class ParseContext(
                     val nodeBefore = top.content.lastOrNull()
                     val domNodeBefore = dom.previousSibling()
                     // /[ \t\r\n\u000c]$/.test(nodeBefore.text!)
-                    if (nodeBefore == null || domNodeBefore?.nodeName().equals("br", true) ||
+                    if (nodeBefore == null ||
+                        domNodeBefore?.nodeName().equals("br", true) ||
                         (nodeBefore.isText && "[ \\t\\r\\n\\u000c]$".toRegex().containsMatchIn(nodeBefore.text!!))
                     ) {
                         value = value.substring(1)
@@ -1004,8 +1010,9 @@ class ParseContext(
             var pos = 0
             for (i in this.open downTo 0) {
                 val content = this.nodes[i].content
-                for (j in content.size - 1 downTo 0)
+                for (j in content.size - 1 downTo 0) {
                     pos += content[j].nodeSize
+                }
                 if (i != 0) pos++
             }
             return pos

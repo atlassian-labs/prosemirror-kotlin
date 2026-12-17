@@ -147,7 +147,8 @@ class RemoveMarkStep(
     override fun merge(other: Step): Step? {
         return if (other is RemoveMarkStep &&
             other.mark == this.mark &&
-            this.from <= other.to && this.to >= other.from
+            this.from <= other.to &&
+            this.to >= other.from
         ) {
             RemoveMarkStep(min(this.from, other.from), max(this.to, other.to), this.mark)
         } else {

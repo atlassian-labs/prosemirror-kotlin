@@ -391,7 +391,8 @@ fun applyTransaction(
         val composition = tr.getMeta("composition") as? Int
         val newGroup = thisHistory.prevTime == 0L ||
             (
-                appended == null && thisHistory.prevComposition != composition &&
+                appended == null &&
+                    thisHistory.prevComposition != composition &&
                     (
                         thisHistory.prevTime < tr.time - options.newGroupDelay ||
                             !isAdjacentTo(tr, thisHistory.prevRanges!!)

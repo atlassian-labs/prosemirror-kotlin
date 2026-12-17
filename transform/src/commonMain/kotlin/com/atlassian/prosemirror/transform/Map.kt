@@ -120,7 +120,13 @@ class StepMap(
                 } else {
                     makeRecover(i / 3, pos - start)
                 }
-                var del = if (pos == start) DEL_AFTER else if (pos == end) DEL_BEFORE else DEL_ACROSS
+                var del = if (pos == start) {
+                    DEL_AFTER
+                } else if (pos == end) {
+                    DEL_BEFORE
+                } else {
+                    DEL_ACROSS
+                }
                 if (if (assoc < 0) pos != start else pos != end) del = del or DEL_SIDE
                 return MapResult(result, del, recover)
             }

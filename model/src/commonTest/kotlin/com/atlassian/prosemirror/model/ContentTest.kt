@@ -19,8 +19,9 @@ fun match(expr: String, types: String): Boolean {
     } else {
         emptyList()
     }
-    for (type in ts)
+    for (type in ts) {
         m = m?.matchType(type)
+    }
     return m?.validEnd == true
 }
 
