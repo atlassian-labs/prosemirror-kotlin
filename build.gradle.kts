@@ -1,5 +1,5 @@
 import java.io.FileInputStream
-import java.net.URL
+import org.jetbrains.dokka.gradle.DokkaExtension
 import java.util.Properties
 
 plugins {
@@ -57,50 +57,18 @@ subprojects {
   }
 
   val srcUrl = "https://github.com/atlassian-labs/prosemirror-kotlin/tree/main/${project.name}/"
-  afterEvaluate { // afterEvaluate so that project.ext values will be available
-    project.tasks.dokkaHtml {
-      dokkaSourceSets {
-        val commonMain by getting {
-          sourceLink {
-            // Unix based directory relative path to the root of the project (where you execute gradle respectively).
-            localDirectory.set(file("src/commonMain/kotlin"))
-
-            // URL showing where the source code can be accessed through the web browser
-            remoteUrl.set(URL("${srcUrl}src/main/src/commonMain/kotlin"))
-
-            // Suffix which is used to append the line number to the URL. Use #L for GitHub
-            remoteLineSuffix.set("#lines-")
-          }
-        }
-
-        val jvmMain by getting {
-          sourceLink {
-            // Unix based directory relative path to the root of the project (where you execute gradle respectively).
-            localDirectory.set(file("src/jvmMain/kotlin"))
-
-            // URL showing where the source code can be accessed through the web browser
-            remoteUrl.set(URL("${srcUrl}src/main/src/jvmMain/kotlin"))
-
-            // Suffix which is used to append the line number to the URL. Use #L for GitHub
-            remoteLineSuffix.set("#lines-")
-          }
-        }
-
-        val nativeMain by getting {
-          sourceLink {
-            // Unix based directory relative path to the root of the project (where you execute gradle respectively).
-            localDirectory.set(file("src/nativeMain/kotlin"))
-
-            // URL showing where the source code can be accessed through the web browser
-            remoteUrl.set(URL("${srcUrl}src/main/src/nativeMain/kotlin"))
-
-            // Suffix which is used to append the line number to the URL. Use #L for GitHub
-            remoteLineSuffix.set("#lines-")
-          }
-        }
+  extensions.configure<DokkaExtension> {
+    dokkaSourceSets.configureEach {
+      val sourceSetName = name
+      sourceLink {
+        localDirectory.set(file("src/$sourceSetName/kotlin"))
+        remoteUrl("${srcUrl}src/$sourceSetName/kotlin")
+        remoteLineSuffix.set("#L")
       }
     }
+  }
 
+  afterEvaluate { // afterEvaluate so that project.ext values will be available
     publishing {
       publications {
         publications.withType<MavenPublication> {
