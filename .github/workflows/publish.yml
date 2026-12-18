@@ -48,15 +48,16 @@ jobs:
             })
 
       # Create GitHub release using the tag
-      - name: release
-        uses: actions/create-release@v1
+      - name: Create release
         id: create_release
-        with:
-          release_name: ${{ steps.read-properties.outputs.projectVersion }}
-          tag_name: ${{ steps.read-properties.outputs.projectVersion }}
-          body: "Release ${{ steps.read-properties.outputs.projectVersion }}"
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.read-properties.outputs.projectVersion }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag \
+            --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG"
+          echo "html_url=$(gh release view "$RELEASE_TAG" --json url --jq .url)" >> "$GITHUB_OUTPUT"
 
         # Populates ARTIFACTORY_USERNAME and ARTIFACTORY_API_KEY with
         # temporary username/password for publishing to packages.atlassian.com
@@ -74,166 +75,24 @@ jobs:
       - name: "Build xcframework"
         run: ./gradlew assembleXCFramework
 
-      - name: "Release data:"
-        run: echo id ${{steps.create_release.outputs.id}} html_url ${{steps.create_release.outputs.html_url}} upload_url ${{steps.create_release.outputs.upload_url}}
-
-      - name: "Prepare xcframework artifacts for collab module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh collab ${{steps.create_release.outputs.html_url}}
-
-      - name: "Prepare xcframework artifacts for history module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh history ${{steps.create_release.outputs.html_url}}
-
-      - name: "Prepare xcframework artifacts for model module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh model ${{steps.create_release.outputs.html_url}}
-
-      - name: "Prepare xcframework artifacts for state module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh state ${{steps.create_release.outputs.html_url}}
-
-      - name: "Prepare xcframework artifacts for test-builder module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh test-builder ${{steps.create_release.outputs.html_url}}
-
-      - name: "Prepare xcframework artifacts for transform module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh transform ${{steps.create_release.outputs.html_url}}
-
-      - name: "Prepare xcframework artifacts for util module"
-        run: bash ${GITHUB_WORKSPACE}/gradle/pack_xcframework.sh util ${{steps.create_release.outputs.html_url}}
-
-      - name: upload xcframework artifacts for collab module
-        uses: actions/upload-release-asset@v1
+      - name: Prepare xcframework artifacts
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./collab/build/collab.xcframework.zip
-          asset_name: collab.xcframework.zip
-          asset_content_type: application/zip
+          RELEASE_URL: ${{ steps.create_release.outputs.html_url }}
+        run: |
+          for module in collab history model state test-builder transform util; do
+            bash "$GITHUB_WORKSPACE/gradle/pack_xcframework.sh" "$module" "$RELEASE_URL"
+          done
 
-      - name: upload Package.swift artifacts for collab module
-        uses: actions/upload-release-asset@v1
+      - name: Upload release artifacts
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./collab/build/Package.swift
-          asset_name: collab.package.swift
-          asset_content_type: text/plain
-
-      - name: upload xcframework artifacts for history module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./history/build/history.xcframework.zip
-          asset_name: history.xcframework.zip
-          asset_content_type: application/zip
-
-      - name: upload Package.swift artifacts for history module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./history/build/Package.swift
-          asset_name: history.package.swift
-          asset_content_type: text/plain
-
-      - name: upload xcframework artifacts for model module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./model/build/model.xcframework.zip
-          asset_name: model.xcframework.zip
-          asset_content_type: application/zip
-
-      - name: upload Package.swift artifacts for model module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./model/build/Package.swift
-          asset_name: model.package.swift
-          asset_content_type: text/plain
-
-      - name: upload xcframework artifacts for state module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./state/build/state.xcframework.zip
-          asset_name: state.xcframework.zip
-          asset_content_type: application/zip
-
-      - name: upload Package.swift artifacts for state module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./state/build/Package.swift
-          asset_name: state.package.swift
-          asset_content_type: text/plain
-
-      - name: upload xcframework artifacts for test-builder module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./test-builder/build/test_builder.xcframework.zip
-          asset_name: test-builder.xcframework.zip
-          asset_content_type: application/zip
-
-      - name: upload Package.swift artifacts for test-builder module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./test-builder/build/Package.swift
-          asset_name: test-builder.package.swift
-          asset_content_type: text/plain
-
-      - name: upload xcframework artifacts for transform module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./transform/build/transform.xcframework.zip
-          asset_name: transform.xcframework.zip
-          asset_content_type: application/zip
-
-      - name: upload Package.swift artifacts for transform module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./transform/build/Package.swift
-          asset_name: transform.package.swift
-          asset_content_type: text/plain
-
-      - name: upload xcframework artifacts for util module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./util/build/util.xcframework.zip
-          asset_name: util.xcframework.zip
-          asset_content_type: application/zip
-
-      - name: upload Package.swift artifacts for util module
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./util/build/Package.swift
-          asset_name: util.package.swift
-          asset_content_type: text/plain
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.read-properties.outputs.projectVersion }}
+        run: |
+          for module in collab history model state test-builder transform util; do
+            file_name="${module//-/_}"
+            gh release upload "$RELEASE_TAG" \
+              "$module/build/$file_name.xcframework.zip"
+            cp "$module/build/Package.swift" "$module/build/$module.package.swift"
+            gh release upload "$RELEASE_TAG" "$module/build/$module.package.swift"
+          done
