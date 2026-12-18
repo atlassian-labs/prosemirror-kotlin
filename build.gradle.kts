@@ -1,6 +1,7 @@
 import java.io.FileInputStream
 import java.net.URL
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
   alias(libs.plugins.kotlinMultiplatform).apply(false)
@@ -169,4 +170,19 @@ tasks.withType<JavaCompile> {
 // CodeQL autobuild invokes testClasses; include the Multiplatform modules' JVM sources.
 tasks.named("testClasses") {
   dependsOn(subprojects.map { "${it.path}:jvmTestClasses" })
+}
+
+// CodeQL must observe compiler execution, including when Gradle outputs are already cached.
+if (providers.environmentVariable("CODEQL_EXTRACTOR_JAVA_TRAP_DIR").isPresent) {
+  allprojects {
+    tasks.configureEach {
+      if (this is JavaCompile || this is KotlinCompile) {
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("CodeQL needs compiler execution") { true }
+      }
+      if (this is KotlinCompile) {
+        incremental = false
+      }
+    }
+  }
 }
