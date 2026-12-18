@@ -165,3 +165,8 @@ tasks.withType<JavaCompile> {
   sourceCompatibility = javaVersion.toString()
   targetCompatibility = javaVersion.toString()
 }
+
+// CodeQL autobuild invokes testClasses; include the Multiplatform modules' JVM sources.
+tasks.named("testClasses") {
+  dependsOn(subprojects.map { "${it.path}:jvmTestClasses" })
+}
