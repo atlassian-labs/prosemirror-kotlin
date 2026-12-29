@@ -82,4 +82,48 @@ describe("Mapping", () => {
     testDel(mk([2, 1, 0], [0, 1, 0]), 2, -1, "a")
     testDel(mk([3, 1, 0], [0, 2, 0]), 2, -1, "db")
   })
+
+  it("doesn't assign deleted flags for insertions", () => {
+    let map = mk([4, 0, 2])
+    ist(map.mapResult(4, -1).delInfo, 0)
+    ist(map.mapResult(4, 1).delInfo, 0)
+  })
+
+  it("can slice a mapping", () => {
+    let map = mk([0, 0, 1], [5, 2, 0], [1, 0, 4])
+    ist(map.slice(1, 2).map(2), 2)
+    ist(map.slice(0, 2).map(7), 6)
+    ist(map.slice(1, 3).map(10), 12)
+  })
+
+  it("can append a sliced mapping", () => {
+    let map = mk([3, 1, 2])
+    map.appendMapping(mk([0, 0, 1], [5, 2, 0], [1, 0, 4]).slice(1, 2))
+    ist(map.maps.length, 2)
+    ist(map.map(7), 6)
+  })
+
+  it("preserves mirror information when appending sliced mappings", () => {
+    let map = mk([3, 1, 2], [10, 1, 0])
+    map.appendMapping(mk([0, 0, 1], [0, 1, 0], [3, 1, 0], [3, 0, 1], {0: 1, 2: 3}).slice(1))
+    ist(map.getMirror(2), undefined)
+    ist(map.getMirror(3), 4)
+  })
+
+  it("can invert a sliced mapping", () => {
+    let map = mk([0, 0, 1], [5, 2, 0], [1, 0, 4])
+    ist(map.slice(1, 2).invert().map(10), 12)
+    ist(map.slice(0, 2).invert().map(10), 11)
+    ist(map.slice(1, 3).invert().map(10), 8)
+  })
+
+  it("preserves mirror information when inverting sliced mappings", () => {
+    let map = mk([0, 0, 5], [10, 0, 3], [10, 3, 0], [20, 0, 1], {1: 2})
+    let inverted = map.slice(1, 3).invert()
+    ist(inverted.getMirror(0), 1)
+    ist(inverted.getMirror(1), 0)
+    let appended = mk([0, 0, 2])
+    appended.appendMappingInverted(map.slice(1, 3))
+    ist(appended.getMirror(1), 2)
+  })
 })

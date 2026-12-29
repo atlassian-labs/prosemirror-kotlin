@@ -1,4 +1,4 @@
-[Prosemirror collab](https://github.com/ProseMirror/prosemirror-collab)
+[Prosemirror collab](https://code.haverbeke.berlin/prosemirror/prosemirror-collab)
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
@@ -20,7 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-[Prosemirror history](https://github.com/ProseMirror/prosemirror-history)
+[Prosemirror history](https://code.haverbeke.berlin/prosemirror/prosemirror-history)
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
@@ -65,7 +65,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-[Prosemirror model](https://github.com/ProseMirror/prosemirror-model)
+[Prosemirror model](https://code.haverbeke.berlin/prosemirror/prosemirror-model)
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
@@ -87,7 +87,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-[Prosemirror state](https://github.com/ProseMirror/prosemirror-state)
+[Prosemirror state](https://code.haverbeke.berlin/prosemirror/prosemirror-state)
 
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -110,7 +110,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-[Prosemirror transform](https://github.com/ProseMirror/prosemirror-transform)
+[Prosemirror transform](https://code.haverbeke.berlin/prosemirror/prosemirror-transform)
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
@@ -132,7 +132,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-[Prosemirror test builder](https://github.com/ProseMirror/prosemirror-test-builder)
+[Prosemirror test builder](https://code.haverbeke.berlin/prosemirror/prosemirror-test-builder)
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
