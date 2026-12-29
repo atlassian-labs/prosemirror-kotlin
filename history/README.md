@@ -5,5 +5,5 @@ changes intact. (This is necessary for collaborative editing, and
 comes up in other situations as well.)
 
 ## Versioning
-This module is a port of version [1.4.1](https://github.com/ProseMirror/prosemirror-history/releases/tag/1.4.1) 
+This module is a port of version [1.4.1](https://code.haverbeke.berlin/prosemirror/prosemirror-history/src/tag/1.4.1)
 of prosemirror-history

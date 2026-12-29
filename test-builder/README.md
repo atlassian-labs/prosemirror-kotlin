@@ -74,9 +74,9 @@ comparing ProseMirror nodes or slices.
 
 ## Versioning
 This module is a port of version:
-  - [1.1.1](https://github.com/ProseMirror/prosemirror-test-builder/releases/tag/1.1.1)
+  - [1.1.1](https://code.haverbeke.berlin/prosemirror/prosemirror-test-builder/src/tag/1.1.1)
     of prosemirror-test-builder
-  - [1.2.3](https://github.com/ProseMirror/prosemirror-schema-basic/releases/tag/1.2.3)
+  - [1.2.3](https://code.haverbeke.berlin/prosemirror/prosemirror-schema-basic/src/tag/1.2.3)
     of prosemirror-schema-basic
-  - [1.4.1](https://github.com/ProseMirror/prosemirror-schema-list/releases/tag/1.4.1)
+  - [1.4.1](https://code.haverbeke.berlin/prosemirror/prosemirror-schema-list/src/tag/1.4.1)
     of prosemirror-schema-list
