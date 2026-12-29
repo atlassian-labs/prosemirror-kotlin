@@ -35,7 +35,13 @@ data class Slice(
         get() = this.content.size - this.openStart - this.openEnd
 
     fun insertAt(pos: Int, fragment: Fragment): Slice? {
-        val content = insertInto(this.content, pos + this.openStart, fragment) ?: return null
+        val content = insertInto(
+            this.content,
+            pos + this.openStart,
+            fragment,
+            this.openStart + 1,
+            this.openEnd + 1
+        ) ?: return null
         return Slice(content, this.openStart, this.openEnd)
     }
 
@@ -128,14 +134,28 @@ fun removeRange(content: Fragment, from: Int, to: Int): Fragment {
 }
 
 @Suppress("ReturnCount")
-fun insertInto(content: Fragment, dist: Int, insert: Fragment, parent: Node? = null): Fragment? {
+fun insertInto(
+    content: Fragment,
+    dist: Int,
+    insert: Fragment,
+    openStart: Int,
+    openEnd: Int,
+    parent: Node? = null
+): Fragment? {
     val (index, offset) = content.findIndex(dist).run { index to offset }
     val child = content.maybeChild(index)
     if (offset == dist || child!!.isText) {
-        if (parent != null && !parent.canReplace(index, index, insert)) return null
+        if (parent != null && openStart <= 0 && openEnd <= 0 && !parent.canReplace(index, index, insert)) return null
         return content.cut(0, dist).append(insert).append(content.cut(dist))
     }
-    val inner = insertInto(child.content, dist - offset - 1, insert, null) ?: return null
+    val inner = insertInto(
+        child.content,
+        dist - offset - 1,
+        insert,
+        if (index == 0) openStart - 1 else 0,
+        if (index == content.childCount - 1) openEnd - 1 else 0,
+        child
+    ) ?: return null
     return content.replaceChild(index, child.copy(inner))
 }
 
