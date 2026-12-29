@@ -1613,6 +1613,54 @@ class TransformTest {
             s.node("doc", null, listOf(s.node("paragraph", null, listOf(s.text("otwoe")))))
         )
     }
+
+    @Test
+    fun `won't try to open a leaf node`() {
+        val s = Schema(
+            SchemaSpec(
+                nodes = mapOf(
+                    "doc" to NodeSpecImpl(content = "block"),
+                    "paragraph" to NodeSpecImpl(content = "inline*", group = "block"),
+                    "text" to NodeSpecImpl(group = "inline")
+                )
+            )
+        )
+        val original = s.node("doc", null, s.node("paragraph"))
+        val tr = Transform(original)
+
+        tr.replace(
+            1,
+            1,
+            Slice(Fragment.from(listOf(s.node("paragraph"), s.text("xy"))), 0, 0)
+        )
+
+        assertEquals(original, tr.doc)
+    }
+
+    @Test
+    fun `can extend the fitting frontier with nodes open at both sides`() {
+        val s = Schema(
+            SchemaSpec(
+                nodes = mapOf(
+                    "doc" to NodeSpecImpl(content = "header+"),
+                    "header" to NodeSpecImpl(content = "title summary?"),
+                    "title" to NodeSpecImpl(content = "inline*"),
+                    "summary" to NodeSpecImpl(content = "inline*"),
+                    "text" to NodeSpecImpl(group = "inline")
+                )
+            )
+        )
+        val header = s.node(
+            "header",
+            null,
+            listOf(s.node("title"), s.node("summary"))
+        )
+        val original = s.node("doc", null, header)
+
+        val result = Transform(original).replace(4, 4, original.slice(2, 4, true)).doc
+
+        assertEquals(s.node("doc", null, listOf(header, header)), result)
+    }
     // endregion
 
     // region replaceRange
