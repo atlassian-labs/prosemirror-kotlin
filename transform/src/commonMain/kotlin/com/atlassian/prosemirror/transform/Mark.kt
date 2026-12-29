@@ -11,42 +11,19 @@ import com.atlassian.prosemirror.model.Whitespace
 import kotlin.math.max
 import kotlin.math.min
 
-@Suppress("ComplexMethod")
 fun addMark(tr: Transform, from: Int, to: Int, mark: Mark) {
-    val removed = mutableListOf<Step>()
     val added = mutableListOf<Step>()
-    var removing: RemoveMarkStep? = null
-    var adding: AddMarkStep? = null
     tr.doc.nodesBetween(from, to, { node: Node, pos: Int, parent: Node?, index: Int ->
         if (!node.isInline) return@nodesBetween true
         val marks = node.marks
         if (!mark.isInSet(marks) && parent!!.type.allowsMarkType(mark.type)) {
             val start = max(pos, from)
             val end = min(pos + node.nodeSize, to)
-            val newSet = mark.addToSet(marks)
-
-            for (mark in marks) {
-                if (!mark.isInSet(newSet)) {
-                    val r = removing
-                    if (r != null && r.to == start && r.mark == mark) {
-                        r.to = end
-                    } else {
-                        removing = RemoveMarkStep(start, end, mark).also { removed.add(it) }
-                    }
-                }
-            }
-
-            val currentAdding = adding
-            if (currentAdding != null && currentAdding.to == start) {
-                currentAdding.to = end
-            } else {
-                adding = AddMarkStep(start, end, mark).also { added.add(it) }
-            }
+            pushMarkStep(true, start, end, mark, added)
         }
         false
     })
 
-    removed.forEach { s -> tr.step(s) }
     added.forEach { s -> tr.step(s) }
 }
 
@@ -55,7 +32,7 @@ fun removeMark(tr: Transform, from: Int, to: Int, mark: Mark?) {
     val matched = mutableListOf<MatchedMark>()
     var step = 0
     tr.doc.nodesBetween(from, to, { node: Node, pos: Int, parent: Node?, index: Int ->
-        if (!node.isInline) return@nodesBetween true
+        if (!node.isInline || !node.isAtom) return@nodesBetween true
         step++
         var toRemove: List<Mark>? = null
         if (mark != null) {
@@ -90,7 +67,7 @@ fun removeMark(tr: Transform, from: Int, to: Int, mark: MarkType?) {
     val matched = mutableListOf<MatchedMark>()
     var step = 0
     tr.doc.nodesBetween(from, to, { node: Node, pos: Int, parent: Node?, index: Int ->
-        if (!node.isInline) return@nodesBetween false
+        if (!node.isInline || !node.isAtom) return@nodesBetween false
         step++
         var toRemove: MutableList<Mark>? = null
         if (mark != null) {

@@ -9,9 +9,12 @@ import com.atlassian.prosemirror.model.Slice
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -57,14 +60,29 @@ class AddMarkStep(
     }
 
     override fun invert(doc: Node): Step {
-        return RemoveMarkStep(this.from, this.to, this.mark)
+        val steps = mutableListOf<Step>()
+        doc.nodesBetween(this.from, this.to, { node, pos, _, _ ->
+            if (node.isInline && node.isAtom) {
+                val added = this.mark.addToSet(node.marks)
+                if (!Mark.sameSet(added, node.marks)) {
+                    val from = max(this.from, pos)
+                    val to = min(this.to, pos + node.nodeSize)
+                    pushMarkStep(false, from, to, this.mark, steps)
+                    node.marks.forEach { mark ->
+                        if (!mark.isInSet(added)) pushMarkStep(true, from, to, mark, steps)
+                    }
+                }
+            }
+            true
+        })
+        return steps.singleOrNull() ?: MarkSetStep(steps)
     }
 
     override fun map(mapping: Mappable): Step? {
-        val from = mapping.mapResult(this.from, 1)
-        val to = mapping.mapResult(this.to, -1)
-        if (from.deleted && to.deleted || from.pos >= to.pos) return null
-        return AddMarkStep(from.pos, to.pos, this.mark)
+        val from = mapping.map(this.from, 1)
+        val to = mapping.map(this.to, -1)
+        if (from >= to) return null
+        return AddMarkStep(from, to, this.mark)
     }
 
     @Suppress("ComplexCondition")
@@ -95,6 +113,7 @@ class AddMarkStep(
 
     companion object : StepJsonParser<AddMarkStep> {
         init {
+            MarkSetStep
             jsonID("addMark", this)
         }
 
@@ -133,14 +152,27 @@ class RemoveMarkStep(
     }
 
     override fun invert(doc: Node): Step {
-        return AddMarkStep(this.from, this.to, this.mark)
+        val steps = mutableListOf<Step>()
+        doc.nodesBetween(this.from, this.to, { node, pos, _, _ ->
+            if (node.isInline && node.isAtom && this.mark.isInSet(node.marks)) {
+                pushMarkStep(
+                    true,
+                    max(this.from, pos),
+                    min(this.to, pos + node.nodeSize),
+                    this.mark,
+                    steps
+                )
+            }
+            true
+        })
+        return steps.singleOrNull() ?: MarkSetStep(steps)
     }
 
     override fun map(mapping: Mappable): Step? {
-        val from = mapping.mapResult(this.from, 1)
-        val to = mapping.mapResult(this.to, -1)
-        if (from.deleted && to.deleted || from.pos >= to.pos) return null
-        return RemoveMarkStep(from.pos, to.pos, this.mark)
+        val from = mapping.map(this.from, 1)
+        val to = mapping.map(this.to, -1)
+        if (from >= to) return null
+        return RemoveMarkStep(from, to, this.mark)
     }
 
     @Suppress("ComplexCondition")
@@ -164,6 +196,7 @@ class RemoveMarkStep(
 
     companion object : StepJsonParser<RemoveMarkStep> {
         init {
+            MarkSetStep
             jsonID("removeMark", this)
         }
 
@@ -174,6 +207,94 @@ class RemoveMarkStep(
                 throw RangeError("Invalid input for RemoveMarkStep.fromJSON")
             }
             return RemoveMarkStep(from, to, schema.markFromJSON(json["mark"]?.jsonObject))
+        }
+    }
+}
+
+internal fun pushMarkStep(add: Boolean, from: Int, to: Int, mark: Mark, target: MutableList<Step>) {
+    val last = target.lastOrNull()
+    val canMerge = last != null &&
+        last.to == from &&
+        when {
+            add && last is AddMarkStep -> last.mark == mark
+            !add && last is RemoveMarkStep -> last.mark == mark
+            else -> false
+        }
+    if (canMerge) {
+        val previous = checkNotNull(last)
+        target[target.lastIndex] = if (add) {
+            AddMarkStep(previous.from, to, mark)
+        } else {
+            RemoveMarkStep(previous.from, to, mark)
+        }
+    } else {
+        target.add(if (add) AddMarkStep(from, to, mark) else RemoveMarkStep(from, to, mark))
+    }
+}
+
+internal class MarkSetStep(val steps: List<Step>) : Step() {
+    init {
+        require(steps.all { it is AddMarkStep || it is RemoveMarkStep })
+    }
+
+    // The JavaScript Step API has no range properties. Use the bounding range so Kotlin consumers
+    // that inspect generic steps still receive meaningful positions. An empty set is a no-op at 0.
+    override val from: Int = steps.minOfOrNull { it.from } ?: 0
+    override val to: Int = steps.maxOfOrNull { it.to } ?: 0
+
+    override fun apply(doc: Node): StepResult {
+        var current = doc
+        steps.forEach { step ->
+            val result = step.apply(current)
+            current = result.doc ?: return result
+        }
+        return StepResult.ok(current)
+    }
+
+    override fun invert(doc: Node): Step {
+        val inverted = mutableListOf<Step>()
+        steps.forEach { step ->
+            val inverse = step.invert(doc)
+            if (inverse is MarkSetStep) {
+                inverted.addAll(inverse.steps)
+            } else {
+                inverted.add(inverse)
+            }
+        }
+        return MarkSetStep(inverted)
+    }
+
+    override fun map(mapping: Mappable): Step? {
+        val mapped = steps.mapNotNull { it.map(mapping) }
+        return if (mapped.isEmpty()) null else MarkSetStep(mapped)
+    }
+
+    override fun toJSON() = buildJsonObject {
+        put("stepType", "markSet")
+        put("steps", buildJsonArray { steps.forEach { add(it.toJSON()) } })
+    }
+
+    companion object : StepJsonParser<MarkSetStep> {
+        init {
+            jsonID("markSet", this)
+        }
+
+        override fun fromJSON(schema: Schema, json: JsonObject): MarkSetStep {
+            val stepJson = json["steps"]?.jsonArray
+                ?: throw RangeError("Invalid JSON for MarkSetStep")
+            val steps = stepJson.map { element ->
+                val objectValue = element.jsonObject
+                val stepType = objectValue["stepType"]?.jsonPrimitive?.contentOrNull
+                if (stepType != "addMark" && stepType != "removeMark") {
+                    throw RangeError("Invalid JSON for MarkSetStep")
+                }
+                val step = Step.fromJSON(schema, objectValue)
+                if (step !is AddMarkStep && step !is RemoveMarkStep) {
+                    throw RangeError("Invalid JSON for MarkSetStep")
+                }
+                step
+            }
+            return MarkSetStep(steps)
         }
     }
 }
