@@ -3,10 +3,6 @@
 
 Java/Kotlin implementation of [Prosemirror](https://prosemirror.net/)
 
-Upstream development is hosted on [code.haverbeke.berlin](https://code.haverbeke.berlin/prosemirror).
-The original ProseMirror GitHub repositories are archived. Module READMEs record port baselines
-and any newer changes adopted independently.
-
 ## Documentation
 
 - [collab](collab/README.md)
