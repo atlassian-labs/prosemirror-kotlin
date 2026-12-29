@@ -47,7 +47,7 @@ data class ReplaceStep(
         val from = mapping.mapResult(this.from, 1)
         val to = mapping.mapResult(this.to, -1)
         if (from.deletedAcross && to.deletedAcross) return null
-        return ReplaceStep(from.pos, max(from.pos, to.pos), this.slice)
+        return ReplaceStep(from.pos, max(from.pos, to.pos), this.slice, this.structure)
     }
 
     @Suppress("ReturnCount")
@@ -176,7 +176,13 @@ class ReplaceAroundStep(
         val to = mapping.mapResult(this.to, -1)
         val gapFrom = if (this.from == this.gapFrom) from.pos else mapping.map(this.gapFrom, -1)
         val gapTo = if (this.to == this.gapTo) to.pos else mapping.map(this.gapTo, 1)
-        if ((from.deletedAcross && to.deletedAcross) || gapFrom < from.pos || gapTo > to.pos) return null
+        if ((from.deletedAcross && to.deletedAcross) ||
+            gapFrom < from.pos ||
+            gapTo > to.pos ||
+            gapFrom > gapTo
+        ) {
+            return null
+        }
         return ReplaceAroundStep(from.pos, to.pos, gapFrom, gapTo, this.slice, this.insert, this.structure)
     }
 
