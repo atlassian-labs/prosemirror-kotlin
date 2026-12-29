@@ -55,5 +55,21 @@ transformations or determining whether they are even possible.
 @dropPoint
 
 ## Versioning
-This module is a port of version [1.10.2](https://github.com/ProseMirror/prosemirror-transform/releases/tag/1.10.2)
+This module is a port of version [1.10.2](https://code.haverbeke.berlin/prosemirror/prosemirror-transform/src/tag/1.10.2)
 of prosemirror-transform
+
+### Mapping updates beyond the baseline
+
+The Kotlin mapping implementation also includes these upstream fixes through 1.12.8:
+
+- Pure insertions do not report deletion flags.
+- Appending or inverting a sliced mapping uses only its selected maps, reindexes internal mirrors,
+  and excludes mirrors outside the slice.
+- Each Kotlin mapping owns copies of its map and mirror lists, so modifying a slice does not
+  modify its source and later source changes do not modify the slice.
+
+The bundled `map.ts` and `test-mapping.ts` are unmodified upstream reference snapshots from
+commit [`8ca37feb936fedf33426177cf81979425c0a3d77`](https://code.haverbeke.berlin/prosemirror/prosemirror-transform/src/commit/8ca37feb936fedf33426177cf81979425c0a3d77)
+(2026-12-17, package version 1.13.0). They are not compiled or run by Gradle. The snapshot also
+includes `StepMap.compose`, which has not yet been ported to Kotlin; it does not imply full
+1.13.0 parity. Kotlin-specific ownership regressions are covered in `MappingTest.kt`.

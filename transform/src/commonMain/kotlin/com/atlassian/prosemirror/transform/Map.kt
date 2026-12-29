@@ -120,8 +120,11 @@ class StepMap(
                 } else {
                     makeRecover(i / 3, pos - start)
                 }
-                var del = if (pos == start) DEL_AFTER else if (pos == end) DEL_BEFORE else DEL_ACROSS
-                if (if (assoc < 0) pos != start else pos != end) del = del or DEL_SIDE
+                var del = 0
+                if (oldSize != 0) {
+                    del = if (pos == start) DEL_AFTER else if (pos == end) DEL_BEFORE else DEL_ACROSS
+                    if (if (assoc < 0) pos != start else pos != end) del = del or DEL_SIDE
+                }
                 return MapResult(result, del, recover)
             }
             diff += newSize - oldSize
@@ -187,20 +190,22 @@ class StepMap(
 class Mapping(
     // Create a new mapping with the given position maps. The step maps in this mapping.
     maps: List<StepMap> = emptyList(),
-    internal var mirror: MutableList<Int>? = null,
+    mirror: MutableList<Int>? = null,
     // The starting position in the `maps` array, used when `map` or `mapResult` is called.
     var from: Int = 0,
     // The end position in the `maps` array.
     var to: Int = maps.size
 ) : Mappable {
+    // Maps and mirrors are owned together so slices can be modified independently.
     private val stepMaps = maps.toMutableList()
+    internal var mirror: MutableList<Int>? = mirror?.toMutableList()
     val maps: List<StepMap>
         get() = stepMaps
 
     // Create a mapping that maps only through a part of this one.
     fun slice(from: Int = 0, to: Int = this.stepMaps.size) = Mapping(this.stepMaps, this.mirror, from, to)
 
-    internal fun copy() = Mapping(stepMaps.toMutableList(), this.mirror?.toMutableList(), this.from, this.to)
+    internal fun copy() = Mapping(stepMaps, this.mirror, this.from, this.to)
 
     // Add a step map to the end of this mapping. If `mirrors` is given, it should be the index of
     // the step map that is the mirror image of this one.
@@ -213,9 +218,12 @@ class Mapping(
     // Add all the step maps in a given mapping to this one (preserving mirroring information).
     fun appendMapping(mapping: Mapping) {
         val startSize = stepMaps.size
-        for (i in mapping.stepMaps.indices) {
+        for (i in mapping.from until mapping.to) {
             val mirr = mapping.getMirror(i)
-            this.appendMap(mapping.stepMaps[i], if (mirr != null && mirr < i) startSize + mirr else null)
+            this.appendMap(
+                mapping.stepMaps[i],
+                if (mirr != null && mirr < i && mirr >= mapping.from) startSize + (mirr - mapping.from) else null
+            )
         }
     }
 
@@ -238,12 +246,12 @@ class Mapping(
 
     // Append the inverse of the given mapping to this one.
     fun appendMappingInverted(mapping: Mapping) {
-        val totalSize = this.maps.size + mapping.maps.size
-        for (i in mapping.maps.size - 1 downTo 0) {
+        val totalSize = this.maps.size + (mapping.to - mapping.from)
+        for (i in mapping.to - 1 downTo mapping.from) {
             val mirr = mapping.getMirror(i)
             this.appendMap(
                 mapping.maps[i].invert(),
-                if (mirr != null && mirr > i) totalSize - mirr - 1 else null
+                if (mirr != null && mirr > i && mirr < mapping.to) totalSize - (mirr - mapping.from) - 1 else null
             )
         }
     }

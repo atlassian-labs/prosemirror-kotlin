@@ -2,7 +2,7 @@ This is a core module of ProseMirror. ProseMirror is a well-behaved rich semanti
 with support for collaborative editing and custom document schemas.
 
 ## Versioning
-This module is a port of version [1.24.1](https://github.com/ProseMirror/prosemirror-model/releases/tag/1.24.1)
+This module is a port of version [1.24.1](https://code.haverbeke.berlin/prosemirror/prosemirror-model/src/tag/1.24.1)
   of prosemirror-model
 
 ## Recovering invalid attributes during JSON parsing

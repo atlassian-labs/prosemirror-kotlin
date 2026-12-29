@@ -132,4 +132,145 @@ class MappingTest {
         testDel(mk(listOf(2, 1, 0), listOf(0, 1, 0)), 2, -1, "a")
         testDel(mk(listOf(3, 1, 0), listOf(0, 2, 0)), 2, -1, "db")
     }
+
+    @Test
+    fun `does not assign deleted flags for insertions`() {
+        val insertion = StepMap(listOf(4, 0, 2))
+        val invertedDeletion = StepMap(listOf(4, 2, 0)).invert()
+        for (map in listOf(insertion, invertedDeletion)) {
+            for (assoc in listOf(-1, 1)) {
+                val result = map.mapResult(4, assoc)
+                assertThat(result.pos).isEqualTo(if (assoc < 0) 4 else 6)
+                assertThat(result.delInfo).isEqualTo(0)
+                testDel(Mapping(listOf(map)), 4, assoc, "")
+            }
+        }
+    }
+
+    @Test
+    fun `can slice a mapping`() {
+        val mapping = mk(listOf(0, 0, 1), listOf(5, 2, 0), listOf(1, 0, 4))
+        assertThat(mapping.slice(1, 2).map(2)).isEqualTo(2)
+        assertThat(mapping.slice(0, 2).map(7)).isEqualTo(6)
+        assertThat(mapping.slice(1, 3).map(10)).isEqualTo(12)
+    }
+
+    @Test
+    fun `can append a sliced mapping`() {
+        val mapping = mk(listOf(3, 1, 2))
+        mapping.appendMapping(mk(listOf(0, 0, 1), listOf(5, 2, 0), listOf(1, 0, 4)).slice(1, 2))
+        assertThat(mapping.maps.size).isEqualTo(2)
+        assertThat(mapping.map(7)).isEqualTo(6)
+    }
+
+    @Test
+    fun `preserves only internal mirrors when appending a sliced mapping`() {
+        val source = mk(listOf(0, 0, 1), listOf(0, 1, 0), listOf(3, 2, 0), listOf(3, 0, 2))
+        source.setMirror(0, 1)
+        source.setMirror(2, 3)
+        val mapping = mk(listOf(0, 0, 2), listOf(20, 1, 0))
+        mapping.appendMapping(source.slice(1))
+        assertThat(mapping.maps.size).isEqualTo(5)
+        assertThat(mapping.getMirror(2)).isEqualTo(null)
+        assertThat(mapping.getMirror(3)).isEqualTo(4)
+        assertThat(mapping.getMirror(4)).isEqualTo(3)
+        assertThat(mapping.map(2)).isEqualTo(3)
+        testDel(mapping, 2, 1, "")
+    }
+
+    @Test
+    fun `can invert a sliced mapping`() {
+        val mapping = mk(listOf(0, 0, 1), listOf(5, 2, 0), listOf(1, 0, 4))
+        assertThat(mapping.slice(1, 2).invert().map(10)).isEqualTo(12)
+        assertThat(mapping.slice(0, 2).invert().map(10)).isEqualTo(11)
+        assertThat(mapping.slice(1, 3).invert().map(10)).isEqualTo(8)
+    }
+
+    @Test
+    fun `can append an inverted sliced mapping`() {
+        val mapping = mk(listOf(0, 0, 2))
+        mapping.appendMappingInverted(mk(listOf(0, 0, 1), listOf(5, 2, 0), listOf(1, 0, 4)).slice(1, 2))
+        assertThat(mapping.maps.size).isEqualTo(2)
+        assertThat(mapping.map(10)).isEqualTo(14)
+    }
+
+    @Test
+    fun `preserves mirror positions when inverting a sliced mapping`() {
+        val mapping = mk(listOf(0, 0, 5), listOf(10, 0, 3), listOf(10, 3, 0), listOf(20, 0, 1), mirror = 1 to 2)
+        val inverted = mapping.slice(1, 3).invert()
+        assertThat(inverted.maps.size).isEqualTo(2)
+        assertThat(inverted.getMirror(0)).isEqualTo(1)
+        assertThat(inverted.getMirror(1)).isEqualTo(0)
+        assertThat(inverted.map(11)).isEqualTo(11)
+        testDel(inverted, 11, 1, "")
+
+        val appended = mk(listOf(0, 0, 2))
+        appended.appendMappingInverted(mapping.slice(1, 3))
+        assertThat(appended.getMirror(1)).isEqualTo(2)
+        assertThat(appended.getMirror(2)).isEqualTo(1)
+        assertThat(appended.map(9)).isEqualTo(11)
+        testDel(appended, 9, 1, "")
+    }
+
+    @Test
+    fun `excludes mirrors outside a slice when inverting`() {
+        val mapping = mk(listOf(0, 0, 1), listOf(0, 1, 0), listOf(3, 1, 0), listOf(3, 0, 1))
+        mapping.setMirror(0, 1)
+        mapping.setMirror(2, 3)
+        val inverted = mapping.slice(1, 3).invert()
+        assertThat(inverted.maps.size).isEqualTo(2)
+        assertThat(inverted.getMirror(0)).isEqualTo(null)
+        assertThat(inverted.getMirror(1)).isEqualTo(null)
+    }
+
+    @Test
+    fun `appending an empty slice does not change a mapping`() {
+        val source = mk(listOf(0, 0, 1), listOf(5, 2, 0))
+        val mapping = mk(listOf(3, 1, 2))
+        mapping.appendMapping(source.slice(1, 1))
+        mapping.appendMappingInverted(source.slice(1, 1))
+        assertThat(mapping.maps.size).isEqualTo(1)
+        assertThat(mapping.map(7)).isEqualTo(8)
+        assertThat(source.slice(1, 1).invert().maps.size).isEqualTo(0)
+    }
+
+    @Test
+    fun `appending to a slice does not mutate source maps or mirrors`() {
+        val source = mk(listOf(2, 4, 0), listOf(2, 0, 4), listOf(8, 2, 0), mirror = 0 to 1)
+        val slice = source.slice()
+        slice.appendMap(StepMap(listOf(8, 0, 2)), 2)
+        assertThat(source.maps.size).isEqualTo(3)
+        assertThat(source.to).isEqualTo(3)
+        assertThat(source.getMirror(2)).isEqualTo(null)
+        assertThat(source.map(9)).isEqualTo(8)
+        testDel(source, 9, 1, "dbax")
+        assertThat(slice.getMirror(2)).isEqualTo(3)
+        assertThat(slice.map(9)).isEqualTo(9)
+        testDel(slice, 9, 1, "")
+    }
+
+    @Test
+    fun `source mirror changes do not mutate an existing slice`() {
+        val source = mk(listOf(2, 4, 0), listOf(2, 0, 4), listOf(8, 2, 0), listOf(8, 0, 2), mirror = 0 to 1)
+        val slice = source.slice()
+        source.setMirror(2, 3)
+        assertThat(slice.getMirror(2)).isEqualTo(null)
+        assertThat(slice.map(9)).isEqualTo(10)
+        testDel(slice, 9, 1, "dbax")
+        assertThat(source.map(9)).isEqualTo(9)
+        testDel(source, 9, 1, "")
+    }
+
+    @Test
+    fun `constructor owns its maps and mirror data`() {
+        val maps = mutableListOf(StepMap(listOf(2, 4, 0)), StepMap(listOf(2, 0, 4)))
+        val mirrors = mutableListOf(0, 1)
+        val mapping = Mapping(maps, mirrors)
+        maps.clear()
+        mirrors.clear()
+        assertThat(mapping.maps.size).isEqualTo(2)
+        assertThat(mapping.getMirror(0)).isEqualTo(1)
+        assertThat(mapping.map(4)).isEqualTo(4)
+        testDel(mapping, 4, 1, "")
+    }
 }
