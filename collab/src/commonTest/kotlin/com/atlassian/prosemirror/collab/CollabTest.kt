@@ -2,6 +2,7 @@ package com.atlassian.prosemirror.collab
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import com.atlassian.prosemirror.history.HistoryOptionsConfig
 import com.atlassian.prosemirror.history.HistoryPlugin
 import com.atlassian.prosemirror.history.closeHistory
 import com.atlassian.prosemirror.history.redo
@@ -22,17 +23,19 @@ val histPlugin = HistoryPlugin()
 class DummyServer {
     val states = mutableListOf<PMEditorState>()
     val plugins = mutableListOf<Plugin<*>>()
+    val historyPlugin: HistoryPlugin
     var steps = emptyList<Step>()
     val clientIDs = mutableListOf<String>()
     val delayed = mutableListOf<Int>()
 
-    constructor(doc: Node? = null, n: Int = 2) {
+    constructor(doc: Node? = null, n: Int = 2, historyOptions: HistoryOptionsConfig? = null) {
+        this.historyPlugin = historyOptions?.let { HistoryPlugin(it) } ?: histPlugin
         repeat(n) {
             val plugin = collab()
             this.plugins.add(plugin)
             this.states.add(
                 PMEditorState.create(
-                    EmptyEditorStateConfig(doc = doc, schema = schema, plugins = listOf(histPlugin, plugin))
+                    EmptyEditorStateConfig(doc = doc, schema = schema, plugins = listOf(historyPlugin, plugin))
                 )
             )
         }
@@ -92,6 +95,11 @@ class DummyServer {
     fun conv(innerContent: String) {
         val doc = doc { p { +innerContent } }
         this.states.forEach { state -> assertThat(state.doc).isEqualTo(doc) }
+    }
+
+    fun compressHistory(n: Int) {
+        val history = this.historyPlugin.getState(this.states[n])!!
+        history.done = history.done.compress()
     }
 
     fun delay(n: Int, f: () -> Unit) {
@@ -180,6 +188,44 @@ class CollabTest {
         s.type(1, "D")
         s.type(0, "E")
         s.conv("ABCDE")
+    }
+
+    @Test
+    fun `keeps remote changes when rebase count exceeds retained history`() {
+        val localText = "abcdefghijklmnopqrstuvwxy"
+        val s = DummyServer(historyOptions = HistoryOptionsConfig(depth = 2))
+        s.delay(0) {
+            localText.forEach { character ->
+                s.type(0, character.toString())
+                s.update(0) { state -> closeHistory(state.tr) }
+            }
+            s.type(1, "X")
+        }
+        s.conv("X$localText")
+
+        s.undo(0)
+        s.conv("X${localText.dropLast(1)}")
+
+        s.redo(0)
+        s.conv("X$localText")
+    }
+
+    @Test
+    fun `keeps remote changes when compressed history is shorter than the rebase count`() {
+        val localText = "abcdef"
+        val s = DummyServer()
+        s.delay(0) {
+            localText.forEach { character -> s.type(0, character.toString()) }
+            s.compressHistory(0)
+            s.type(1, "X")
+        }
+        s.conv("X$localText")
+
+        s.undo(0)
+        s.conv("X")
+
+        s.redo(0)
+        s.conv("X$localText")
     }
 
     @Test

@@ -15,7 +15,6 @@ import com.atlassian.prosemirror.transform.Step
 import com.atlassian.prosemirror.transform.StepMap
 import com.atlassian.prosemirror.transform.Transform
 import com.atlassian.prosemirror.util.safeMode
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -184,8 +183,9 @@ class Branch(val items: RopeSequence<Item>, val eventCount: Int) {
     fun rebased(rebasedTransform: Transform, rebasedCount: Int): Branch {
         if (this.eventCount == 0) return this
 
+        val effectiveRebasedCount = min(this.items.length, rebasedCount)
         val rebasedItems = mutableListOf<Item>()
-        val start = max(0, this.items.length - rebasedCount)
+        val start = this.items.length - effectiveRebasedCount
 
         val mapping = rebasedTransform.mapping
         var newUntil = rebasedTransform.steps.size
@@ -198,7 +198,7 @@ class Branch(val items: RopeSequence<Item>, val eventCount: Int) {
             start
         )
 
-        var iRebased = rebasedCount
+        var iRebased = effectiveRebasedCount
         this.items.forEach({ item, _ ->
             val pos = mapping.getMirror(--iRebased) ?: return@forEach true
             newUntil = min(newUntil, pos)
@@ -214,7 +214,7 @@ class Branch(val items: RopeSequence<Item>, val eventCount: Int) {
         }, start)
 
         val newMaps = mutableListOf<Item>()
-        for (i in rebasedCount until newUntil) {
+        for (i in effectiveRebasedCount until newUntil) {
             newMaps.add(Item(mapping.maps[i]))
         }
         val items = this.items.slice(0, start).append(newMaps).append(rebasedItems)
