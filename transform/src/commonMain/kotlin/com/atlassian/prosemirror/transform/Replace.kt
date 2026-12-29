@@ -9,7 +9,6 @@ import com.atlassian.prosemirror.model.ResolvedPos
 import com.atlassian.prosemirror.model.Slice
 import com.atlassian.prosemirror.model.util.resolveSafe
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 
 // ‘Fit’ a slice into a given position in the document, producing a [step](#transform.Step) that
@@ -202,14 +201,10 @@ class Fitter(
     fun openMore(): Boolean {
         val content = unplaced.content
         val openStart = unplaced.openStart
-        val openEnd = unplaced.openEnd
-        val inner = contentAt(content, openStart)
-        if (inner.childCount == 0 || inner.firstChild!!.isLeaf) return false
-        this.unplaced = Slice(
-            content,
-            openStart + 1,
-            max(openEnd, if (inner.size + openStart >= content.size - openEnd) openStart + 1 else 0)
-        )
+        var openEnd = unplaced.openEnd
+        if (maxOpen(content, -1) <= openStart) return false
+        if (this.unplaced.size > 1 && maxOpen(content, 1) > openEnd) openEnd++
+        this.unplaced = Slice(content, openStart + 1, openEnd)
         return true
     }
 
@@ -298,18 +293,18 @@ class Fitter(
         }
 
         // Add new frontier nodes for any open nodes at the end.
-        var cur = fragment
+        var cur: Node? = add.lastOrNull()
         for (i in 0 until openEndCount) {
-            val node = cur.lastChild!!
-            this.frontier.add(Frontier(type = node.type, match = node.contentMatchAt(node.childCount)))
-            cur = node.content
+            if (cur == null) break
+            this.frontier.add(Frontier(type = cur.type, match = cur.contentMatchAt(cur.childCount)))
+            cur = cur.lastChild
         }
 
         // Update `this.unplaced`. Drop the entire node from which we
         // placed it we got to its end, otherwise just drop the placed
         // nodes.
         this.unplaced = if (!toEnd) {
-            Slice(dropFromFragment(slice.content, sliceDepth, taken), slice.openStart, slice.openEnd)
+            Slice(dropFromFragment(slice.content, sliceDepth, taken), sliceDepth, slice.openEnd)
         } else if (sliceDepth == 0) {
             Slice.empty
         } else {
@@ -455,6 +450,17 @@ fun invalidMarks(type: NodeType, fragment: Fragment, start: Int): Boolean {
 }
 
 fun definesContent(type: NodeType) = type.spec.defining == true || type.spec.definingForContent == true
+
+private fun maxOpen(fragment: Fragment, side: Int): Int {
+    var current = fragment
+    var count = 0
+    while (true) {
+        val child = if (side < 0) current.firstChild else current.lastChild
+        if (child == null || child.isAtom) return count
+        current = child.content
+        count++
+    }
+}
 
 @Suppress("LongMethod", "ComplexMethod")
 fun replaceRange(tr: Transform, from: Int, to: Int, slice: Slice): Transform? {
